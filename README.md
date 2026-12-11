@@ -17,6 +17,9 @@ Vercel, con la base de datos en Supabase.
 fórmulas, los KPIs y los supuestos—. Si algo del código no cuadra con ese documento, el
 documento manda.
 
+- Lo entregado, en orden cronológico: [`docs/EVOLUTIVO.md`](docs/EVOLUTIVO.md) · lo abierto: [`docs/PENDIENTES.md`](docs/PENDIENTES.md)
+- Arquitectura, API, variables y despliegue: [`docs/TECNICO.md`](docs/TECNICO.md)
+
 ---
 
 ## Stack
@@ -74,7 +77,7 @@ Para probar sin tocarla, pase la cadena de una base local en la misma línea del
 | `npm start` | Sirve el build |
 | `npm run typecheck` | `tsc --noEmit` sobre todo el proyecto |
 | `npm run lint` | ESLint (`eslint-config-next`) |
-| `npm test` | Vitest: 247 tests, sin base de datos |
+| `npm test` | Vitest: 260 tests, sin base de datos |
 | `npm run prisma:deploy` | Aplica las migraciones pendientes |
 | `npm run prisma:seed` | Siembra el catálogo del instrumento |
 | `npm run prisma:simulacion` | Siembra las respuestas simuladas |
@@ -95,12 +98,11 @@ La tabla completa está en [`docs/PROYECTO.md`](docs/PROYECTO.md#scripts).
 │   └── instrumentation.ts   avisos al arrancar
 ├── prisma/                  schema, migraciones, catálogo, siembra, simulación y limpieza
 ├── public/                  logotipos
-├── docs/                    documentación (ver abajo)
+├── docs/                    documentación (ver abajo): EVOLUTIVO, PENDIENTES, TECNICO y el detalle
 ├── .env.example             plantilla de variables; .env.local no se versiona
 ├── next.config.ts           cabeceras de seguridad de la API
 ├── vercel.json              región de las funciones (yul1, junto a la base)
-├── CHANGELOG.md             historial de cambios
-└── AGENTS.md · CLAUDE.md    instrucciones para agentes de código (las escribe Next)
+└── AGENTS.md · CLAUDE.md    instrucciones para agentes de código (bloque de Next y reglas del proyecto)
 ```
 
 ---
@@ -131,33 +133,10 @@ Si `tsc` se queja de `PageProps`, `LayoutProps` o `RouteContext` tras añadir un
 
 ## Estado
 
-**Verificado el 9-oct-2026:** instalación limpia (`npm ci`), tipos, lint, 247 tests en 17
-suites, build con Node 24 y con Node 26, y una prueba de extremo a extremo sobre una base local
-(login, las 16 rutas de lectura del panel, las exportaciones y una encuesta completa). El detalle está en
-el [historial](CHANGELOG.md).
-
-**Pendiente antes de abrir la recolección real:**
-
-1. **Aplicar la migración `0004_rls_sin_acceso_publico` en producción.** Hoy las tablas de
-   Supabase no tienen RLS y su API REST puede leerlas con la clave pública del proyecto.
-2. **Rotar `ADMIN_ACCESS_TOKEN`** por una cadena aleatoria larga.
-3. **Borrar las respuestas simuladas** con
-   [`prisma/limpiar-datos-de-prueba.sql`](prisma/limpiar-datos-de-prueba.sql).
-4. **Desplegar** con la guía y verificar la encuesta en un teléfono real; ninguna de las dos
-   cosas se ha hecho todavía.
-
-**Supuestos que LinkTIC debe confirmar** (completos en
-[`docs/Contexto.md` §11](docs/Contexto.md#11-decisiones-de-diseño-y-supuestos)):
-
-1. **El alcance de los componentes 3, 4, 6 y 7.** Están implementados como percepción
-   **global** de la organización; hacerlos por área multiplicaría la encuesta por cinco. Es el
-   supuesto que más afecta a los datos.
-2. **Las opciones de la pregunta 8.1**, que el PDF no lista: se usa el catálogo de áreas más
-   `NINGUNA`.
-3. **La población por área** (`areas.headcount`), sin la cual la tasa de participación queda
-   "sin definir".
-4. **La atribución de los motivos del NPS**: se responden una vez, y el encuestado se clasifica
-   por el promedio de las áreas que calificó.
+- **Lo entregado**, con lo verificado en cada entrega: [`docs/EVOLUTIVO.md`](docs/EVOLUTIVO.md).
+- **Lo que falta antes de abrir la recolección real** (RLS en producción, rotar el token del
+  panel, borrar las respuestas simuladas, desplegar y probar en un teléfono) y **los supuestos
+  que LinkTIC debe confirmar**: [`docs/PENDIENTES.md`](docs/PENDIENTES.md).
 
 ---
 
@@ -165,11 +144,13 @@ el [historial](CHANGELOG.md).
 
 | Documento | Qué contiene |
 |---|---|
+| [`docs/EVOLUTIVO.md`](docs/EVOLUTIVO.md) | **Lo entregado**, en orden cronológico, con responsable, detalle técnico y referencia |
+| [`docs/PENDIENTES.md`](docs/PENDIENTES.md) | **Lo abierto**: pendientes, recomendaciones, deuda técnica y supuestos por confirmar con LinkTIC |
+| [`docs/TECNICO.md`](docs/TECNICO.md) | **El resumen técnico**: arquitectura, pantallas, API, modelo de datos, variables, despliegue y decisiones |
 | [`docs/Contexto.md`](docs/Contexto.md) | **La especificación funcional**: instrumento, catálogo, fórmulas, KPIs, arquitectura y supuestos |
 | [`docs/PROYECTO.md`](docs/PROYECTO.md) | **El manual técnico**: rutas, estructura, decisiones, la API (30 endpoints), modelo de datos y tests |
 | [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md) | Vercel paso a paso: proyecto, base, región, variables, migraciones, dominio propio y lista de verificación |
 | [`docs/VARIABLES-DE-ENTORNO.md`](docs/VARIABLES-DE-ENTORNO.md) | Las 12 variables, la integración de Supabase en Vercel y el diagnóstico de fallos |
 | [`docs/MARCA.md`](docs/MARCA.md) | La línea gráfica aprobada y su relación con el Manual de Marca |
-| [`CHANGELOG.md`](CHANGELOG.md) | Qué cambió y por qué, con lo verificado en cada cambio |
 | [`docs/fuentes/`](docs/fuentes/) | El instrumento en papel y el Manual de Marca (PDF) |
 | [`docs/diseno-encuesta/`](docs/diseno-encuesta/) | Lienzo de diseño de los cuatro bloques de color de la encuesta |

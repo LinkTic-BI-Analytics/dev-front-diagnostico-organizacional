@@ -1,7 +1,8 @@
 # Manual del proyecto
 
-El manual técnico del sistema; el panorama, la historia de cambios y los supuestos están en el
-[README](../README.md). El proyecto es una aplicación de Next.js con todo el sistema: la **encuesta pública y anónima** en el home, el
+El manual técnico del sistema. El panorama está en el [README](../README.md); el resumen técnico,
+en [`TECNICO.md`](TECNICO.md); lo entregado, en [`EVOLUTIVO.md`](EVOLUTIVO.md), y lo abierto y
+los supuestos por confirmar, en [`PENDIENTES.md`](PENDIENTES.md). El proyecto es una aplicación de Next.js con todo el sistema: la **encuesta pública y anónima** en el home, el
 **panel de administración** protegido por sesión y **la API** que los sirve a los dos
 (`/api/v1`, route handlers en [`src/app/api/v1`](../src/app/api/v1)). No hay un backend aparte:
 desde el 8-oct-2026 lo que era la API de NestJS vive en [`src/server`](../src/server).
@@ -52,7 +53,13 @@ npx prisma dev rm pruebas                         # al terminar
 ```
 
 No encadene esos comandos con `;` detrás de un `export`: si el `export` no llega a correr, los
-siguientes caen sobre `.env.local`. Así pasó el 9-oct-2026 (ver el [historial](../CHANGELOG.md)).
+siguientes caen sobre `.env.local`. Así pasó el 9-oct-2026: al preparar una base local de
+prueba, un comando encadenado falló a medias y `npm run prisma:seed` **corrió contra la base
+real**. La siembra simulada que venía después se detuvo sola (su guarda no escribe si ya hay
+respuestas). Se verificó en modo solo lectura que no cambió ningún dato: las 69 encuestas y sus
+3.524 respuestas intactas, y los pesos del IMC y las bandas con los mismos valores. Solo
+cambiaron los identificadores internos de las opciones de pregunta y de las bandas, que el seed
+recrea y nada referencia.
 
 ### Las dos cadenas de conexión
 
@@ -95,7 +102,7 @@ jerárquica, dos encuestas a la carrera y una en línea recta para la vista de c
 | `npm start` | Sirve el build |
 | `npm run typecheck` | `tsc --noEmit` — pantallas, API, scripts de `prisma/` y tests en un solo ámbito |
 | `npm run lint` | ESLint (`eslint-config-next`) |
-| `npm test` | Vitest — 247 tests, sin base de datos ni navegador |
+| `npm test` | Vitest — 260 tests, sin base de datos ni navegador |
 | `npm run test:watch` | Vitest en modo observación |
 | `npm run prisma:generate` | Regenera el cliente (también corre en `npm install`) |
 | `npm run prisma:validate` | Valida `prisma/schema.prisma` |
@@ -153,6 +160,8 @@ prisma/
 ├── catalog.ts              el instrumento: organigrama, componentes, preguntas, pesos, bandas
 ├── seed.ts                 siembra el catálogo (idempotente)
 ├── simulacion.ts           las 68 respuestas simuladas, validadas con las reglas de la API
+├── seed-simulacion.ts      las siembra en la campaña abierta (npm run prisma:simulacion)
+├── cargar-colaboradores.ts carga o actualiza la nómina (npm run prisma:colaboradores)
 ├── nomina.ts               lectura del CSV de nómina del ERP (lo usa cargar-colaboradores.ts)
 ├── limpiar-datos-de-prueba.sql  borra todas las respuestas antes de abrir la recolección
 └── load-env.ts             carga .env.local como Next, para el CLI y los scripts
@@ -179,7 +188,7 @@ src/
 │   ├── auth/               login por token, auditoría y rate limit respaldado en la base
 │   ├── survey/             el catálogo que dirige el wizard
 │   ├── responses/          borradores, guardado por paso, envío
-│   │   └── rules/          8 reglas de validación del instrumento
+│   │   └── rules/          9 reglas de validación del instrumento
 │   ├── analytics/          el panel
 │   │   ├── indicators/     10 índices + IMC compuesto + NPS (funciones puras)
 │   │   ├── kpis/           distribuciones, mapa, influencias, monitoreo, ítems, cargos, red, calidad
@@ -533,7 +542,7 @@ cuando la ruta es de admin, serializa a JSON y traduce los errores — y en
 | `GET` | `/survey/schema` | Catálogo completo: campaña, áreas (con su `procesoCode`), las 16 gestiones, los 7 cargos, 10 componentes con sus preguntas y opciones ya resueltas —las de área traen su gestión en `option.group`— y `settings.maxAreasInteraccion` (el `maxSelect` de la pregunta 1.2). Es lo que dirige el wizard. |
 | `POST` | `/responses` | Abre un borrador y devuelve su `draftToken`. Limitado a 10/min por IP. |
 | `GET` | `/responses/:draftToken` | Recupera un borrador para retomarlo. |
-| `PATCH` | `/responses/:draftToken/step/:componentId` | Guarda un paso. Cuerpo: `{ answers, ownArea?, respondentRole? }`. Aplica las 8 reglas; devuelve **422** con `violations` por pregunta si alguna falla. |
+| `PATCH` | `/responses/:draftToken/step/:componentId` | Guarda un paso. Cuerpo: `{ answers, ownArea?, respondentRole? }`. Aplica las 9 reglas; devuelve **422** con `violations` por pregunta si alguna falla. |
 | `POST` | `/responses/:draftToken/submit` | Cierra la respuesta. Valida completitud antes de marcar `COMPLETED`; si falta algo, **422** con `missing`. |
 
 Cada respuesta de `answers`: `questionCode` (obligatorio) y, según el tipo de pregunta,
@@ -611,7 +620,7 @@ fórmulas se validan sin base de datos.
 `data` cuando el corte no llega a `MIN_COHORT_SIZE`. Centralizarla ahí garantiza que ninguna
 ruta pueda olvidarse de aplicarla.
 
-**La validación lee del catálogo, no de constantes.** Las 8 reglas de
+**La validación lee del catálogo, no de constantes.** Las 9 reglas de
 [`rules/`](../src/server/responses/rules/) resuelven tipo, límites y opciones desde la base, así
 que **añadir una pregunta al instrumento no obliga a tocar código de validación**.
 
@@ -670,13 +679,13 @@ no funcionan las reglas type-aware de ESLint ni las herramientas que compilan co
 
 ## Tests
 
-247 tests en 17 suites, **sin base de datos ni navegador** — corren en menos de un segundo con
-Vitest:
+260 tests en 19 suites (al 11-dic-2026), **sin base de datos ni navegador** — corren en
+alrededor de un segundo con Vitest:
 
 | Suite | Tests | Qué cubre |
 |---|---|---|
 | `analytics/indicators/indicators.spec.ts` | 41 | Las fórmulas de los indicadores, **con cada valor esperado calculado a mano** en un comentario junto al test |
-| `responses/rules/rules.spec.ts` | 39 | Las 8 reglas de validación del instrumento |
+| `responses/rules/rules.spec.ts` | 39 | Las 9 reglas de validación del instrumento y la de completitud del envío |
 | `prisma/catalog.spec.ts` | 23 | La transcripción del PDF y el organigrama: 16 gestiones, 53 subprocesos, en su orden |
 | `analytics/kpis/monitoring.spec.ts` | 22 | El monitoreo: cortes por día y hora de Bogotá, embudo, abandono, tramos de duración |
 | `analytics/kpis/kpis.spec.ts` | 19 | Distribuciones y mapa de relacionamiento |
@@ -686,11 +695,13 @@ Vitest:
 | `export/csv-cell.util.spec.ts` | 12 | Neutralización de fórmulas en las exportaciones |
 | `analytics/kpis/influence.spec.ts` | 11 | Influencias entre áreas: fuerza 1-3, motricidad y dependencia |
 | `analytics/kpis/network.spec.ts` | 9 | La red de interacción |
+| `db.spec.ts` | 8 | La cadena de conexión: TLS exigido fuera de local, `sslmode` de la integración de Vercel, CLI apuntado al esquema `mod_encuestas` |
 | `analytics/kpis/quality.spec.ts` | 7 | Calidad del corte |
 | `analytics/cohort.util.spec.ts` | 7 | La regla de cohorte mínima |
 | `analytics/kpis/roles.spec.ts` | 5 | Índices por cargo y por nivel |
 | `survey/survey.service.spec.ts` | 5 | El catálogo público: opciones de área y gestión resueltas desde el catálogo vivo |
-| `db.spec.ts` | 5 | La cadena de conexión: TLS exigido fuera de local, `sslmode` de la integración de Vercel |
+| `responses/start-response.schema.spec.ts` | 5 | El documento al empezar: sin puntos, espacios, guiones ni caracteres invisibles, en mayúsculas; rechaza lo que no es un documento |
+| `prisma/nomina.spec.ts` | 5 | El CSV de nómina del ERP: lectura, documento normalizado como en la API, categoría a subproceso, duplicados e inválidos |
 | `prisma/migrations.spec.ts` | 3 | Toda tabla creada por las migraciones activa RLS (la API REST de Supabase no la ve) |
 
 Las rutas de `src/server` son relativas a esa carpeta. El cálculo a mano en los tests de
@@ -759,5 +770,6 @@ Estado al 9-oct-2026: los cinco pasan desde una instalación limpia (`npm ci`) �
 17 suites, 15 pantallas, 28 rutas de API y el proxy —, y los tests y el build pasan también con
 Node 24. Una prueba de extremo a extremo con el servidor corriendo sobre una base local (login,
 las 16 rutas de lectura del panel, las dos exportaciones y una encuesta completa con sus
-errores) dio 28 de 28. La comparación de la API contra la de NestJS, del 8-oct, está en el
-[historial](../CHANGELOG.md#8-oct-2026-un-solo-proyecto-de-next-sin-backend-aparte).
+errores) dio 28 de 28. La comparación de la API contra la de NestJS, del 8-oct, está en
+[`EVOLUTIVO.md`](EVOLUTIVO.md) (entrada del 2026-10-08). Al 11-dic-2026, `npm test` da 260 tests en
+19 suites.

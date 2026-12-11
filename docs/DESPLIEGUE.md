@@ -80,9 +80,10 @@ npm run prisma:deploy
 `prisma:deploy` usa `DIRECT_URL` (o `POSTGRES_URL_NON_POOLING`): el pooler en modo sesión,
 puerto 5432. Apuntado al 6543 se queda colgado sin error.
 
-**Pendiente hoy: `0004_rls_sin_acceso_publico`.** Activa RLS en todas las tablas y retira los
-permisos de los roles de la API REST de Supabase. Hasta aplicarla, las tablas se pueden leer y
-escribir con la clave pública del proyecto. No cambia nada para la app, que conecta como
+**`0004_rls_sin_acceso_publico`** activa RLS en todas las tablas y retira los permisos de los
+roles de la API REST de Supabase. Sin ella, las tablas se pueden leer y escribir con la clave
+pública del proyecto. Su estado en producción está en
+[`PENDIENTES.md`](PENDIENTES.md). No cambia nada para la app, que conecta como
 `postgres` (con `BYPASSRLS`). Se puede comprobar después en Supabase, **Database → Tables**: las
 doce tablas deben mostrar RLS activo.
 
@@ -91,10 +92,25 @@ si no lo hace.
 
 ### Datos de prueba
 
-La base de producción tiene hoy respuestas **simuladas** (`npm run prisma:simulacion`). Antes de
-abrir la recolección se borran con
+Las respuestas **simuladas** (`npm run prisma:simulacion`) que haya en la base de producción
+(ver [`PENDIENTES.md`](PENDIENTES.md)) se borran antes de abrir la recolección con
 [`prisma/limpiar-datos-de-prueba.sql`](../prisma/limpiar-datos-de-prueba.sql), en el editor SQL
 de Supabase.
+
+### Nómina de colaboradores
+
+La encuesta solo se abre a quien está en `colaboradores` (migración `0005_colaboradores`): con
+la tabla vacía, nadie puede empezarla. Se carga desde el export CSV del ERP, primero sin
+escribir para ver qué haría:
+
+```bash
+npm run prisma:colaboradores -- <archivo.csv>              # muestra qué haría; no escribe
+npm run prisma:colaboradores -- <archivo.csv> --aplicar    # escribe
+```
+
+Se puede repetir con una nómina nueva: actualiza a quien cambió, no borra a nadie y no toca
+`ya_respondio`. Como los demás scripts de Prisma, escribe en la base que diga `.env.local`. El
+CSV tiene nombres y documentos: no se sube al repositorio.
 
 ---
 
@@ -142,11 +158,14 @@ la guía de Vercel está en
 
 ## Lista de verificación antes de abrir la recolección
 
-- [ ] La base de producción tiene aplicada `0004_rls_sin_acceso_publico` (RLS en las 12 tablas).
+- [ ] La base de producción tiene aplicadas todas las migraciones (`npx prisma migrate status`,
+  solo lectura), incluida `0004_rls_sin_acceso_publico`: RLS en las 12 tablas.
 - [ ] `ADMIN_ACCESS_TOKEN` rotado: el log del despliegue ya no muestra el aviso de token inicial.
 - [ ] `JWT_SECRET` y `HASH_SALT` propios de producción, distintos entre sí.
 - [ ] Preview con su propia base, o sin acceso a la de producción.
 - [ ] Respuestas simuladas borradas (`prisma/limpiar-datos-de-prueba.sql`).
+- [ ] Nómina vigente cargada (Nómina de colaboradores, arriba): quien no esté en ella no puede
+  empezar la encuesta.
 - [ ] `areas.headcount` cargado, si se quiere la tasa de participación.
 - [ ] La encuesta recorrida completa en un teléfono real.
 - [ ] El proyecto de Vercel del backend anterior retirado y su repositorio archivado.

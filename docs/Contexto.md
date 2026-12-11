@@ -3,7 +3,7 @@
 > Documento maestro de contexto del sistema: la especificación funcional y la arquitectura.
 > Fuente funcional: [`fuentes/Diagnóstico Organizacional.pdf`](fuentes/) — *Instrumento de Diagnóstico Organizacional LinkTIC*.
 > Última actualización: 2026-10-09 — la arquitectura (§1, §2, §5.2, §5.3, §6 a §9) describe el
-> sistema actual: un solo proyecto de Next.js. Lo que cambió y cuándo: [`../CHANGELOG.md`](../CHANGELOG.md).
+> sistema actual: un solo proyecto de Next.js. Lo que cambió y cuándo: [`EVOLUTIVO.md`](EVOLUTIVO.md).
 
 ---
 
@@ -35,15 +35,17 @@ Un solo repositorio (`github.com/fily666/dev-front-multivariable`) con un proyec
 en la raíz. El detalle de `src/` está en [`PROYECTO.md`](PROYECTO.md#estructura).
 
 ```
-Linktic_multivariable/
-├── README.md · CHANGELOG.md
+Linktic_Encuesta/
+├── README.md · AGENTS.md
 ├── docs/
 │   ├── Contexto.md                       # este documento
+│   ├── EVOLUTIVO.md · PENDIENTES.md · TECNICO.md   # lo entregado, lo abierto, el resumen técnico
 │   ├── PROYECTO.md · DESPLIEGUE.md · VARIABLES-DE-ENTORNO.md · MARCA.md
 │   └── fuentes/                          # el PDF del instrumento y el Manual de Marca
 ├── prisma/
 │   ├── schema.prisma · migrations/       # modelo de datos (§5)
 │   ├── catalog.ts                        # el instrumento (§3) como datos
+│   ├── cargar-colaboradores.ts · nomina.ts   # la nómina desde el CSV del ERP
 │   └── seed.ts · simulacion.ts · limpiar-datos-de-prueba.sql
 ├── src/
 │   ├── app/
@@ -588,6 +590,17 @@ create table campaigns (
   created_at  timestamptz not null default now()
 );
 
+-- ============ NÓMINA ============
+-- Se carga desde el export CSV del ERP (`npm run prisma:colaboradores`). Migración 0005.
+create table colaboradores (
+  numero_documento text primary key,            -- sin puntos, espacios ni guiones, en mayúsculas
+  nombre          text not null,
+  cargo           text,
+  proceso         text,
+  subproceso      text,                         -- la `categoria` del ERP
+  ya_respondio    boolean not null default false  -- sin hora ni vínculo con la respuesta
+);
+
 -- ============ RESPUESTAS ============
 create table survey_responses (
   id              uuid primary key default gen_random_uuid(),
@@ -597,6 +610,8 @@ create table survey_responses (
   own_area        text references areas(code),  -- identificación, obligatoria
   own_area_other  text,                         -- heredado; ya no se escribe
   respondent_role text,                         -- identificación, obligatoria (lista cerrada)
+  numero_documento text references colaboradores(numero_documento)
+                    on delete set null on update cascade,  -- solo mientras es borrador
   started_at      timestamptz not null default now(),
   submitted_at    timestamptz,
   duration_seconds integer,
@@ -726,7 +741,7 @@ funciones serverless del runtime Node.js en Vercel.
 |---|---|
 | `auth/` · `session.ts` | Login por token, sesión JWT en cookie, rate limit de login respaldado en la auditoría, auditoría |
 | `survey/` | Sirve el catálogo (componentes, preguntas, opciones, áreas, gestiones) al wizard |
-| `responses/` · `rules/` | Crea borradores, guarda paso a paso, valida con las 8 reglas y confirma el envío |
+| `responses/` · `rules/` | Crea borradores, guarda paso a paso, valida con las 9 reglas y confirma el envío |
 | `analytics/` | Índices, IMC, NPS, KPIs, matriz, influencias, monitoreo y calidad; aplica `MIN_COHORT_SIZE` |
 | `export/` | CSV y XLSX de las respuestas, por streaming |
 | `campaigns/` | Alta y cierre de campañas |
@@ -768,6 +783,7 @@ Todas las respuestas de analítica incluyen `{ data, meta: { n, insufficient, mi
 
 ### 6.4 Validaciones de negocio (server-side, no confiar en el front)
 
+- `POST /responses`: el número de documento tiene que estar en `colaboradores` (404, `reason: NO_REGISTRADO`) y sin `ya_respondio` (409, `reason: YA_PARTICIPO`); se compara sin puntos, espacios ni guiones y en mayúsculas. `submit` marca `ya_respondio` en la misma transacción, así que una persona no puede enviar dos encuestas.
 - `c1_areas_interaccion`: entre 1 y 5 áreas; no puede incluir el área propia declarada en la identificación.
 - `c1_area_principal`: tiene que ser una de las áreas de `c1_areas_interaccion`.
 - Las respuestas del C2 y de `c9_nps` solo se aceptan para áreas presentes en `c1_areas_interaccion`.
@@ -963,7 +979,7 @@ reutiliza entre invocaciones; el build no necesita base de datos.
 
 > Plan original de agosto de 2026, ya ejecutado. La API se construyó en NestJS (fases 2, 4 y 5) y
 > el 8-oct-2026 pasó a Next.js; el despliegue (fase 8) es un solo proyecto. Lo que pasó de verdad
-> está en [`../CHANGELOG.md`](../CHANGELOG.md).
+> está en [`EVOLUTIVO.md`](EVOLUTIVO.md).
 
 | Fase | Alcance | Entregable verificable |
 |---|---|---|
